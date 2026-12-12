@@ -1,5 +1,5 @@
 fastapi
 uvicorn
 python-multipart
-pyvips[binary]>=3.0,<4
+pyvips>=3.0,<4
 psutil>=5.9,<8

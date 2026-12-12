@@ -16,7 +16,14 @@ python -m pip install -r backend/requirements.txt
 
 On Windows use the existing run_backend.bat and run_frontend.bat scripts. Alternatively run the backend with python -m backend.main and start the frontend with npm install and npm run dev from the frontend directory. Open http://localhost:5173.
 
-The pyvips[binary] package installs libvips on common platforms. A custom libvips installation must include OpenJPEG, TIFF and JPEG support. There is deliberately no full-image Pillow/NumPy fallback.
+**Native codec setup:** the lightweight pyvips-binary wheel does not provide OpenJPEG in its web build. Install full libvips instead. If upgrading from a prior attempt, first run python -m pip uninstall -y pyvips-binary.
+
+- Windows x64: run backend/install_vips.ps1 in PowerShell, or use run_backend.bat. The script downloads the official full libvips archive, verifies its pinned SHA-256 checksum, and extracts it into backend/.vips. For other architectures or a manual install, set JP2_VIPS_BIN to the directory containing the matching full libvips DLLs.
+- Ubuntu/Debian: sudo apt-get install libvips-dev (with OpenJPEG support).
+- macOS: install libvips with OpenJPEG support, e.g. brew install vips.
+- Verify the selected native library with python -c "from backend.converter import _load_vips; _load_vips()".
+
+There is deliberately no full-image Pillow/NumPy fallback.
 
 ## Direct CLI (recommended for large local slides)
 

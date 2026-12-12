@@ -7,6 +7,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import traceback
 from dataclasses import dataclass
 
 import psutil
@@ -139,13 +140,35 @@ def _preflight(g, kind, tile_size, budget):
                            "only if sufficient physical RAM is available.")
 
 
-def _encode(source, destination, kind, tile_size, quality, compression):
-    """Only called in an isolated worker; heavy operations stay in libvips."""
+# Keep the DLL directory handle alive for the entire native worker lifetime.
+_DLL_HANDLE = None
+
+
+def _load_vips():
+    global _DLL_HANDLE
+    if os.name == "nt":
+        configured = os.environ.get("JP2_VIPS_BIN")
+        if configured:
+            directory = Path(configured)
+        else:
+            candidates = sorted((Path(__file__).resolve().parent / ".vips").rglob("libvips-42.dll"))
+            directory = candidates[0].parent if candidates else None
+        if directory is not None and _DLL_HANDLE is None:
+            _DLL_HANDLE = os.add_dll_directory(str(directory.resolve()))
+            os.environ["PATH"] = str(directory.resolve()) + os.pathsep + os.environ.get("PATH", "")
     try:
         import pyvips
     except (ImportError, OSError) as exc:
-        raise RuntimeError('Install the backend dependencies (pyvips[binary]).') from exc
+        raise RuntimeError("Install full libvips with OpenJPEG support; see README.") from exc
+    if not pyvips.type_find("VipsOperation", "jp2kload"):
+        raise RuntimeError("This libvips build lacks OpenJPEG (jp2kload). "
+                           "Remove pyvips-binary and install the full libvips build; see README.")
+    return pyvips
 
+
+def _encode(source, destination, kind, tile_size, quality, compression):
+    """Only called in an isolated worker; heavy operations stay in libvips."""
+    pyvips = _load_vips()
     pyvips.cache_set_max(0)
     pyvips.cache_set_max_mem(32*MIB)
     pyvips.cache_set_max_files(16)
@@ -269,7 +292,7 @@ def main():
         try:
             _encode(source, dest, kind, int(tile_size), int(quality), compression)
         except Exception as exc:
-            print(str(exc), file=sys.stderr)
+            traceback.print_exc(file=sys.stderr)
             return 1
         return 0
     parser = argparse.ArgumentParser(description="Memory-aware JP2 converter")
