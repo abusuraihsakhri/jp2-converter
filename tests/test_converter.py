@@ -139,7 +139,17 @@ class CodecTests(unittest.TestCase):
         from PIL import Image
         source = self.path.with_name("gray.jp2")
         pixels = np.arange(513*385, dtype="uint16").reshape(385, 513)
-        Image.fromarray(pixels).save(source, tile_size=(128, 128), irreversible=False)
+        # Pillow's tiled I;16 encoder can corrupt tile offsets. Generate a
+        # valid tiled fixture with libvips and verify it independently before
+        # comparing converter output (Pillow is used only as a tiny test decoder).
+        vips = c._load_vips()
+        fixture = vips.Image.new_from_memory(pixels.tobytes(), 513, 385, 1, "ushort")
+        fixture = fixture.copy(interpretation="grey16")
+        fixture.jp2ksave(str(source), tile_width=128, tile_height=128, lossless=True)
+        self.assertGreater(c.read_geometry(source).columns, 1)
+        with Image.open(source) as decoded:
+            np.testing.assert_array_equal(np.asarray(decoded), pixels,
+                                          err_msg="Invalid 16-bit JP2 test fixture")
         output = source.with_suffix(".tiff")
         c.convert_jp2_to_pyramidal_tiff(str(source), str(output))
         with tifffile.TiffFile(output) as tif:

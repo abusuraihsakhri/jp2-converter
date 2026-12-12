@@ -82,7 +82,7 @@ python -m pip install -r backend/requirements.txt Pillow numpy tifffile imagecod
 python -m unittest discover -s tests -v
 ```
 
-Tests cover synthetic source tile geometry, memory preflight, oversized JPEG, malformed headers, atomic output failure, actual tiled lossless JP2 decoding, odd image dimensions, TIFF tiles/SubIFDs, JPEG output and 16-bit grayscale. Test fixtures are synthetic. For a real-slide benchmark run the direct CLI using an anonymized representative JP2, record sampled peak RSS and elapsed time, and validate the output in QuPath.
+Tests cover synthetic source tile geometry, memory preflight, oversized JPEG, malformed headers, atomic output failure, actual tiled lossless JP2 decoding, odd image dimensions, TIFF tiles/SubIFDs, JPEG output and 16-bit grayscale. Test fixtures are synthetic. The optional large-slide regression generates a 12,288 x 12,288 RGB tiled JP2 (432 MiB decoded) and converts it with a 384 MiB target worker budget, checking the reported peak RSS and output pyramid metadata. Run it with JP2_LARGE_TEST=1 (on PowerShell, $env:JP2_LARGE_TEST = "1"), then python -m unittest discover -s tests -p test_large_slide.py -v. For a real-slide benchmark run the direct CLI using an anonymized representative JP2, record sampled peak RSS and elapsed time, and validate the output in QuPath.
 
 ## Credits
 
