@@ -1,8 +1,5 @@
 fastapi
 uvicorn
 python-multipart
-Pillow
-tifffile
-imagecodecs
-numpy
-scikit-image
+pyvips>=3.0,<4
+psutil>=5.9,<8
