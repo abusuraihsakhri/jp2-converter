@@ -2,6 +2,8 @@
 import os
 from pathlib import Path
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -142,10 +144,19 @@ class CodecTests(unittest.TestCase):
         # Pillow's tiled I;16 encoder can corrupt tile offsets. Generate a
         # valid tiled fixture with libvips and verify it independently before
         # comparing converter output (Pillow is used only as a tiny test decoder).
-        vips = c._load_vips()
-        fixture = vips.Image.new_from_memory(pixels.tobytes(), 513, 385, 1, "ushort")
-        fixture = fixture.copy(interpretation="grey16")
-        fixture.jp2ksave(str(source), tile_width=128, tile_height=128, lossless=True)
+        # Isolate the fixture encoder from Pillow's already-loaded DLLs.
+        # Production conversion also runs in an isolated native worker.
+        raw = source.with_suffix(".raw")
+        raw.write_bytes(pixels.tobytes())
+        script = (
+            "import sys; from pathlib import Path; "
+            "from backend.converter import _load_vips; v = _load_vips(); "
+            "im = v.Image.new_from_memory(Path(sys.argv[1]).read_bytes(), "
+            "513, 385, 1, 'ushort').copy(interpretation='grey16'); "
+            "im.jp2ksave(sys.argv[2], tile_width=128, tile_height=128, lossless=True)"
+        )
+        subprocess.run([sys.executable, "-c", script, str(raw), str(source)],
+                       check=True, capture_output=True, text=True)
         self.assertGreater(c.read_geometry(source).columns, 1)
         with Image.open(source) as decoded:
             np.testing.assert_array_equal(np.asarray(decoded), pixels,
